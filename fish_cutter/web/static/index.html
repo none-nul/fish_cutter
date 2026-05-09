@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FishCutter Dashboard</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🐟</span>
+      <span class="brand-title">FishCutter</span>
+      <span class="brand-sub">Dashboard</span>
+    </div>
+    <div class="mode-switcher">
+      <button id="mode-single" class="mode-btn active">单机模式</button>
+      <button id="mode-multi"  class="mode-btn">多机模式</button>
+    </div>
+    <div class="topbar-actions">
+      <span id="conn-indicator" class="indicator">
+        <span class="dot"></span><span class="text">未连接</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- 单机模式 -->
+  <section id="single-view" class="view">
+
+    <!-- KPI 卡片 -->
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-label">当前状态</div>
+        <div class="kpi-value" id="kpi-state">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">已处理鱼数</div>
+        <div class="kpi-value" id="kpi-total">0</div>
+        <div class="kpi-unit">条</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">运行时间</div>
+        <div class="kpi-value" id="kpi-uptime">00:00:00</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">清洗状态</div>
+        <div class="kpi-value" id="kpi-clean">—</div>
+      </div>
+      <div class="kpi-card process-type-card">
+        <div class="kpi-label">鱼种监视</div>
+        <div class="process-counts" id="kpi-process-counts">
+          <div class="process-count-item">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 主内容 -->
+    <div class="main-grid">
+
+      <!-- 左侧：主摄像头画面 -->
+      <div class="card camera-main-card">
+        <div class="card-header">
+          <h3 id="main-cam-title">侧面摄像头（鱼头识别）</h3>
+          <span id="main-cam-fps" class="camera-meta">— FPS</span>
+        </div>
+        <div class="camera-wrap">
+          <img id="main-cam-img" alt="main camera" />
+          <div class="camera-overlay" id="cam-overlay-box">
+            <table>
+              <tr>
+                <td class="overlay-label">下刀点</td>
+                <td class="overlay-value" id="ov-cut">—</td>
+              </tr>
+              <tr>
+                <td class="overlay-label">距刀口</td>
+                <td class="overlay-value" id="ov-dist">—</td>
+              </tr>
+              <tr>
+                <td class="overlay-label">置信度</td>
+                <td class="overlay-value" id="ov-conf">—</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <!-- 三路切换 -->
+        <div class="cam-selector">
+          <button class="cam-sel-btn active" data-cam="side">
+            <span>📷</span> 侧面
+          </button>
+          <button class="cam-sel-btn" data-cam="top">
+            <span>🔭</span> 顶部
+          </button>
+          <button class="cam-sel-btn" data-cam="bottom">
+            <span>🔬</span> 底部
+          </button>
+        </div>
+      </div>
+
+      <!-- 右侧：缩略图 + 控制 -->
+      <div class="right-panel">
+
+        <!-- 缩略图 -->
+        <div class="card thumb-card">
+          <div class="card-header"><h3>其他视角</h3></div>
+          <div class="thumb-grid">
+            <div class="thumb-item" id="thumb-side" data-cam="side">
+              <img id="thumb-img-side" alt="side" />
+              <div class="thumb-label">
+                <span>📷 侧面</span>
+                <span class="thumb-badge" id="badge-side">鱼头识别</span>
+              </div>
+            </div>
+            <div class="thumb-item" id="thumb-top" data-cam="top">
+              <img id="thumb-img-top" alt="top" />
+              <div class="thumb-label">
+                <span>🔭 顶部</span>
+                <span class="thumb-badge" id="badge-top">位置闭环</span>
+              </div>
+            </div>
+            <div class="thumb-item" id="thumb-bottom" data-cam="bottom">
+              <img id="thumb-img-bottom" alt="bottom" />
+              <div class="thumb-label">
+                <span>🔬 底部</span>
+                <span class="thumb-badge clean" id="badge-bottom">清洗检测</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="card control-card">
+          <div class="card-header"><h3>控制面板</h3></div>
+
+          <div class="health-row">
+            <div class="health-item" id="health-camera">
+              <span class="health-dot"></span><span>摄像头</span>
+            </div>
+            <div class="health-item" id="health-serial">
+              <span class="health-dot"></span><span>STM32</span>
+            </div>
+            <div class="health-item" id="health-calib">
+              <span class="health-dot"></span><span>标定</span>
+            </div>
+            <div class="health-item" id="health-loop">
+              <span class="health-dot"></span><span>闭环</span>
+            </div>
+          </div>
+
+          <div class="btn-group">
+            <button class="btn btn-primary" id="btn-start">▶ 开始</button>
+            <button class="btn btn-warn"    id="btn-pause">⏸ 暂停</button>
+            <button class="btn btn-danger"  id="btn-estop">🛑 急停</button>
+          </div>
+
+          <div class="input-row">
+            <label>下刀偏移</label>
+            <div class="input-wrap">
+              <input type="number" id="input-offset" step="0.1" value="0" />
+              <span class="input-unit">mm</span>
+            </div>
+            <button class="btn btn-sec" id="btn-set-offset">套用</button>
+          </div>
+
+          <div class="input-row">
+            <label>清洗阈值</label>
+            <div class="input-wrap">
+              <input type="number" id="input-threshold"
+                     step="0.01" min="0.01" max="0.5" value="0.05" />
+              <span class="input-unit">%面积</span>
+            </div>
+            <button class="btn btn-sec" id="btn-set-threshold">套用</button>
+          </div>
+
+          <div class="slider-row">
+            <label>DC 马达 1 调速</label>
+            <div class="slider-wrap">
+              <span class="slider-dir reverse">反转</span>
+              <input type="range" id="slider-dc1" min="-65" max="65" value="0" />
+              <span class="slider-dir forward">正转</span>
+              <span class="slider-value" id="val-dc1">0%</span>
+            </div>
+          </div>
+          <div class="slider-row">
+            <label>DC 马达 2 调速</label>
+            <div class="slider-wrap">
+              <span class="slider-dir reverse">反转</span>
+              <input type="range" id="slider-dc2" min="-65" max="65" value="0" />
+              <span class="slider-dir forward">正转</span>
+              <span class="slider-value" id="val-dc2">0%</span>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <span>顶部闭环控制</span>
+            <button class="toggle-btn" id="btn-toggle-loop">
+              <span class="toggle-track">
+                <span class="toggle-thumb"></span>
+              </span>
+              <span class="toggle-label">停用</span>
+            </button>
+          </div>
+
+          <div class="pipeline-mode-row">
+            <span class="pipeline-label">流程模式</span>
+            <div class="pipeline-btns">
+              <button class="pipeline-btn active" data-mode="full" id="btn-mode-full">全部流程</button>
+              <button class="pipeline-btn" data-mode="head_and_wash" id="btn-mode-headwash">只清洗</button>
+              <button class="pipeline-btn" data-mode="head_only" id="btn-mode-headonly">只切鱼头</button>
+            </div>
+          </div>
+
+          <button class="btn btn-ghost full" id="btn-reset-counter">
+            重置计数
+          </button>
+        </div>
+
+      </div><!-- /right-panel -->
+
+      <!-- 底部：日志 + 图表 -->
+      <div class="card logs-card">
+        <div class="card-header"><h3>事件日志</h3></div>
+        <div class="logs-wrap" id="logs-list"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-header"><h3>24 小时处理量</h3></div>
+        <div class="chart-wrap">
+          <canvas id="chart-hourly"></canvas>
+        </div>
+      </div>
+
+    </div><!-- /main-grid -->
+  </section>
+
+  <!-- 多机模式 -->
+  <section id="multi-view" class="view" style="display:none;">
+    <div class="multi-header">
+      <h2>多机监控</h2>
+      <div class="multi-add">
+        <input type="text" id="input-new-addr"
+               placeholder="http://192.168.1.xxx:8000" />
+        <button class="btn btn-primary" id="btn-add-machine">+ 添加机器</button>
+      </div>
+    </div>
+    <div class="multi-summary" id="multi-summary">
+      <div class="summary-item">
+        <span class="summary-label">总机器数</span>
+        <span class="summary-value" id="sum-total">0</span>
+      </div>
+      <div class="summary-item">
+        <span class="summary-label">在线</span>
+        <span class="summary-value good" id="sum-online">0</span>
+      </div>
+      <div class="summary-item">
+        <span class="summary-label">离线</span>
+        <span class="summary-value bad" id="sum-offline">0</span>
+      </div>
+      <div class="summary-item">
+        <span class="summary-label">总处理量</span>
+        <span class="summary-value" id="sum-processed">0</span>
+      </div>
+    </div>
+    <div class="machine-grid" id="machine-grid"></div>
+  </section>
+
+</div>
+<script src="/static/app.js?v=7"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+machine:
+  name: 切鱼机-01
+  id: fc-01
+model:
+  path: best_ncnn_model
+  conf_threshold: 0.55
+  imgsz: 640
+  num_threads: 4
+cameras:
+  side:
+    device_id: 0
+    width: 1280
+    height: 720
+    fps: 15
+  top:
+    device_id: 1
+    width: 1280
+    height: 720
+    fps: 15
+  bottom:
+    device_id: 2
+    width: 1280
+    height: 720
+    fps: 15
+calibration:
+  mm_per_pixel: 0.205323
+  camera_to_knife_mm: 840.0
+  calibrated: true
+motor:
+  mm_per_step: 0.040625
+  cut_offset_mm: 0
+  camera_to_knife_steps: 20800
+  eject_extra_steps: 500
+  knife_stroke_steps: 78600
+serial:
+  port: /dev/ttyUSB0
+  baudrate: 115200
+  timeout: 30.0
+web:
+  host: 0.0.0.0
+  port: 8000
+cleanliness:
+  enabled: true
+  dirty_h_low1: 0
+  dirty_h_high1: 15
+  dirty_h_low2: 165
+  dirty_h_high2: 180
+  dirty_s_low: 60
+  dirty_s_high: 255
+  dirty_v_low: 40
+  dirty_v_high: 255
+  dirty_ratio_threshold: 0.05
+  max_rewash_attempts: 3
+processing:
+  fish_types:
+  - id: bass
+    name: 鲈鱼
+  - id: grass_carp
+    name: 草鱼
+  - id: catfish
+    name: 鲶鱼
+  - id: crucian_carp
+    name: 鲫鱼
+  default_fish_type: bass
+  pipeline_mode: head_only
+position_control:
+  enabled: false
+  fish_detection_conf: 0.5
+runtime:
+  auto_start: false
+  detection_fps: 5
+  stream_fps: 5
+  stream_quality: 70
