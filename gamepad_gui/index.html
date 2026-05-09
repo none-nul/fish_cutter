@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robot Control Monitor</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --bg: #080b0f;
+    --panel: #0d1117;
+    --panel2: #111820;
+    --border: #1a2535;
+    --accent: #00e5ff;
+    --accent2: #ff3d71;
+    --accent3: #39ff14;
+    --yellow: #ffd700;
+    --orange: #ff8c00;
+    --text: #b0c4d8;
+    --dim: #334455;
+    --glow:  0 0 10px rgba(0,229,255,0.45);
+    --glow2: 0 0 10px rgba(57,255,20,0.45);
+    --glow3: 0 0 10px rgba(255,61,113,0.45);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    padding: 16px;
+    background-image:
+      radial-gradient(ellipse at 10% 0%,   rgba(0,229,255,0.04) 0%, transparent 55%),
+      radial-gradient(ellipse at 90% 100%, rgba(57,255,20,0.03)  0%, transparent 55%);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    font-weight: 900;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+    text-shadow: var(--glow);
+  }
+
+  .header-right { display:flex; align-items:center; gap:20px; }
+
+  .status-pill {
+    display:flex; align-items:center; gap:6px;
+    font-size:0.65rem; letter-spacing:0.1em;
+  }
+  .dot {
+    width:7px; height:7px; border-radius:50%;
+    background: var(--dim);
+    transition: background .3s, box-shadow .3s;
+  }
+  .dot.on  { background: var(--accent3); box-shadow: var(--glow2); animation: blink 2s infinite; }
+  .dot.warn{ background: var(--yellow);  box-shadow: 0 0 8px rgba(255,215,0,.5); }
+  .dot.err { background: var(--accent2); box-shadow: var(--glow3); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.45} }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr 320px;
+    grid-template-rows: auto auto auto;
+    gap: 12px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel::after {
+    content:'';
+    position:absolute; top:0; left:0; right:0; height:1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity:.2;
+  }
+
+  .plabel {
+    font-family:'Orbitron',monospace;
+    font-size:0.55rem;
+    letter-spacing:.2em;
+    color: var(--dim);
+    margin-bottom:12px;
+    text-transform:uppercase;
+  }
+
+  /* ── 機械臂狀態面板 ── */
+  .arm-panel { grid-column: 1 / 3; }
+
+  .arm-mode-bar {
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:14px;
+  }
+  .mode-badge {
+    font-family:'Orbitron',monospace;
+    font-size:0.7rem;
+    padding: 4px 12px;
+    border-radius:3px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    letter-spacing:.1em;
+    transition: all .2s;
+  }
+  .mode-badge.powerless { border-color:var(--accent2); color:var(--accent2); }
+  .mode-badge.teaching  { border-color:var(--yellow);  color:var(--yellow); }
+  .mode-badge.normal    { border-color:var(--accent3); color:var(--accent3); }
+
+  .motor-grid {
+    display:grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap:8px;
+  }
+  .motor-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius:5px;
+    padding:8px;
+    text-align:center;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .motor-card.selected {
+    border-color: var(--accent);
+    box-shadow: var(--glow);
+  }
+  .motor-card .mlabel {
+    font-family:'Orbitron',monospace;
+    font-size:0.55rem;
+    color:var(--dim);
+    letter-spacing:.1em;
+    margin-bottom:6px;
+  }
+  .motor-card .mval {
+    font-size:0.85rem;
+    color:var(--accent);
+    font-weight:bold;
+  }
+  .motor-card .munit { font-size:0.55rem; color:var(--dim); }
+
+  /* ── 升降面板 ── */
+  .lift-panel {}
+
+  .lift-info {
+    display:grid; grid-template-columns:1fr 1fr; gap:8px;
+    margin-bottom:12px;
+  }
+  .lift-stat {
+    background:var(--panel2);
+    border:1px solid var(--border);
+    border-radius:4px;
+    padding:8px 10px;
+  }
+  .lift-stat .lkey { font-size:0.55rem; color:var(--dim); letter-spacing:.1em; margin-bottom:3px; }
+  .lift-stat .lval { font-size:0.9rem; color:var(--accent); }
+  .lift-stat .lval.up   { color:var(--accent3); }
+  .lift-stat .lval.down { color:var(--accent2); }
+  .lift-stat .lval.on   { color:var(--accent3); }
+  .lift-stat .lval.off  { color:var(--dim); }
+
+  .lift-bar-wrap { margin-top:4px; }
+  .lift-bar-label { font-size:0.6rem; color:var(--dim); margin-bottom:4px; letter-spacing:.08em; }
+  .lift-bar-bg {
+    height:12px; background:var(--border); border-radius:6px; overflow:hidden;
+  }
+  .lift-bar-fill {
+    height:100%; width:0%;
+    background: linear-gradient(90deg, var(--accent2), var(--orange));
+    border-radius:6px;
+    transition: width .1s;
+    box-shadow: 0 0 6px rgba(255,61,113,.4);
+  }
+  .lift-pos-val { font-size:0.65rem; color:var(--dim); margin-top:3px; text-align:right; }
+  .lift-pos-val span { color:var(--orange); }
+
+  /* ── 手柄面板 ── */
+  .gamepad-panel { grid-row: 1 / 4; }
+
+  .stick-row { display:flex; gap:10px; margin-bottom:12px; }
+  .stick-wrap { flex:1; }
+  .slabel { font-size:0.55rem; color:var(--dim); letter-spacing:.1em; margin-bottom:5px; text-align:center; }
+
+  .stick-ring {
+    position:relative; width:100px; height:100px; margin:auto;
+  }
+  .stick-ring svg { position:absolute; top:0; left:0; width:100%; height:100%; }
+  .stick-dot {
+    position:absolute;
+    width:12px; height:12px; border-radius:50%;
+    background:var(--accent); box-shadow:var(--glow);
+    transform:translate(-50%,-50%);
+    top:50%; left:50%;
+    transition: top .04s, left .04s;
+    z-index:2;
+  }
+  .svals { text-align:center; font-size:0.6rem; color:var(--dim); margin-top:4px; }
+  .svals span { color:var(--accent); }
+
+  .trig-row { display:flex; gap:10px; margin-bottom:12px; }
+  .trig-item { flex:1; }
+  .trig-label { font-size:0.6rem; color:var(--dim); letter-spacing:.1em; margin-bottom:4px; }
+  .trig-bg { height:8px; background:var(--border); border-radius:4px; overflow:hidden; margin-bottom:2px; }
+  .trig-fill {
+    height:100%; width:0%;
+    background: linear-gradient(90deg, var(--accent2), var(--orange));
+    border-radius:4px; transition:width .04s;
+    box-shadow:0 0 6px rgba(255,61,113,.35);
+  }
+  .trig-val { font-size:0.6rem; color:var(--dim); text-align:right; }
+  .trig-val span { color:var(--accent2); }
+
+  /* D-pad */
+  .dpad-row { display:flex; gap:16px; align-items:flex-start; margin-bottom:12px; }
+  .dpad-grid {
+    display:grid; grid-template-columns:repeat(3,34px); gap:4px;
+  }
+  .dpad-btn {
+    width:34px; height:34px; border-radius:3px;
+    border:1.5px solid var(--border); background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.75rem; color:var(--dim);
+    transition: all .08s;
+  }
+  .dpad-btn.active {
+    border-color:var(--accent); color:var(--accent);
+    background:rgba(0,229,255,.1); box-shadow:var(--glow);
+  }
+  .dpad-center { width:34px; height:34px; border-radius:3px; background:var(--panel2); border:1px solid var(--border); opacity:.3; }
+
+  /* Motor selector display */
+  .motor-sel-display {
+    display:flex; flex-direction:column; justify-content:center; gap:3px;
+  }
+  .motor-sel-label { font-size:0.55rem; color:var(--dim); letter-spacing:.1em; }
+  .motor-sel-val {
+    font-family:'Orbitron',monospace;
+    font-size:1.4rem; color:var(--accent);
+    text-shadow:var(--glow);
+    font-weight:900;
+  }
+  .motor-sel-sub { font-size:0.6rem; color:var(--dim); }
+
+  /* Buttons */
+  .btns-grid { display:flex; flex-wrap:wrap; gap:7px; justify-content:center; }
+  .gp-btn { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .gp-btn-circle {
+    width:34px; height:34px; border-radius:50%;
+    border:1.5px solid var(--border); background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Orbitron',monospace; font-size:0.5rem;
+    color:var(--dim); transition:all .08s; letter-spacing:.03em;
+  }
+  .gp-btn-circle.active {
+    background:rgba(57,255,20,.1);
+  }
+  .gp-btn-name { font-size:0.5rem; color:var(--dim); letter-spacing:.06em; }
+
+  /* Feedback table */
+  .feedback-panel { grid-column:1/3; }
+  .fb-table { width:100%; border-collapse:collapse; font-size:0.65rem; }
+  .fb-table th {
+    color:var(--dim); letter-spacing:.1em; font-weight:normal;
+    padding:4px 8px; border-bottom:1px solid var(--border); text-align:left;
+  }
+  .fb-table td { padding:4px 8px; border-bottom:1px solid rgba(26,37,53,.5); }
+  .fb-table .val { color:var(--accent); font-size:0.7rem; }
+  .fb-table .online  { color:var(--accent3); }
+  .fb-table .offline { color:var(--accent2); }
+
+  /* Disconnect overlay */
+  .overlay {
+    display:none; position:fixed; inset:0;
+    background:rgba(8,11,15,.88); z-index:200;
+    flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; font-family:'Orbitron',monospace;
+    letter-spacing:.2em; color:var(--dim);
+  }
+  .overlay.show { display:flex; }
+  .overlay .icon { font-size:2rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⬡ ROBOT CONTROL</h1>
+  <div class="header-right">
+    <div class="status-pill">
+      <div class="dot" id="serial-dot"></div>
+      <span id="serial-txt">SERIAL —</span>
+    </div>
+    <div class="status-pill">
+      <div class="dot" id="ctrl-dot"></div>
+      <span id="ctrl-txt">CONTROLLER</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- 機械臂狀態 -->
+  <div class="panel arm-panel">
+    <div class="plabel">ARM STATUS</div>
+    <div class="arm-mode-bar">
+      <span style="font-size:.6rem;color:var(--dim);letter-spacing:.1em;">MODE</span>
+      <div class="mode-badge" id="arm-mode-badge">—</div>
+      <span style="font-size:.6rem;color:var(--dim);margin-left:12px;letter-spacing:.08em;">RB = CYCLE MODE</span>
+    </div>
+    <div class="motor-grid" id="motor-grid"></div>
+  </div>
+
+  <!-- 升降 -->
+  <div class="panel lift-panel">
+    <div class="plabel">LIFT (M6)</div>
+    <div class="lift-info">
+      <div class="lift-stat">
+        <div class="lkey">STATUS</div>
+        <div class="lval" id="lift-status">DISABLED</div>
+      </div>
+      <div class="lift-stat">
+        <div class="lkey">DIRECTION</div>
+        <div class="lval" id="lift-dir">—</div>
+      </div>
+    </div>
+    <div class="lift-bar-wrap">
+      <div class="lift-bar-label">POSITION (–13 → 0 rad)</div>
+      <div class="lift-bar-bg"><div class="lift-bar-fill" id="lift-bar"></div></div>
+      <div class="lift-pos-val">Target: <span id="lift-pos-val">0.000</span> rad</div>
+    </div>
+    <div style="margin-top:8px;font-size:0.6rem;color:var(--dim);letter-spacing:.08em;">
+      LB = ENABLE/DISABLE &nbsp;|&nbsp; X = FLIP DIR &nbsp;|&nbsp; RT = MOVE
+    </div>
+  </div>
+
+  <!-- 手柄 -->
+  <div class="panel gamepad-panel">
+    <div class="plabel">GAMEPAD</div>
+
+    <div class="stick-row">
+      <div class="stick-wrap">
+        <div class="slabel">LEFT STICK</div>
+        <div class="stick-ring">
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="46" fill="none" stroke="#1a2535" stroke-width="1.5"/>
+            <line x1="50" y1="4" x2="50" y2="96" stroke="#1a2535" stroke-width="1"/>
+            <line x1="4"  y1="50" x2="96" y2="50" stroke="#1a2535" stroke-width="1"/>
+          </svg>
+          <div class="stick-dot" id="ls-dot"></div>
+        </div>
+        <div class="svals">X:<span id="ls-x">0</span> Y:<span id="ls-y">0</span></div>
+      </div>
+      <div class="stick-wrap">
+        <div class="slabel">RIGHT STICK</div>
+        <div class="stick-ring">
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="46" fill="none" stroke="#1a2535" stroke-width="1.5"/>
+            <line x1="50" y1="4" x2="50" y2="96" stroke="#1a2535" stroke-width="1"/>
+            <line x1="4"  y1="50" x2="96" y2="50" stroke="#1a2535" stroke-width="1"/>
+          </svg>
+          <div class="stick-dot" id="rs-dot"></div>
+        </div>
+        <div class="svals">X:<span id="rs-x">0</span> Y:<span id="rs-y">0</span></div>
+      </div>
+    </div>
+
+    <div class="trig-row">
+      <div class="trig-item">
+        <div class="trig-label">LT</div>
+        <div class="trig-bg"><div class="trig-fill" id="lt-bar"></div></div>
+        <div class="trig-val"><span id="lt-val">0.00</span></div>
+      </div>
+      <div class="trig-item">
+        <div class="trig-label">RT ← LIFT</div>
+        <div class="trig-bg"><div class="trig-fill" id="rt-bar"></div></div>
+        <div class="trig-val"><span id="rt-val">0.00</span></div>
+      </div>
+    </div>
+
+    <div class="dpad-row">
+      <div>
+        <div class="slabel" style="margin-bottom:6px;">D-PAD</div>
+        <div class="dpad-grid">
+          <div></div>
+          <div class="dpad-btn" id="btn-dpad-u">▲</div>
+          <div></div>
+          <div class="dpad-btn" id="btn-dpad-l">◀</div>
+          <div class="dpad-center"></div>
+          <div class="dpad-btn" id="btn-dpad-r">▶</div>
+          <div></div>
+          <div class="dpad-btn" id="btn-dpad-d">▼</div>
+          <div></div>
+        </div>
+      </div>
+      <div class="motor-sel-display">
+        <div class="motor-sel-label">SELECTED</div>
+        <div class="motor-sel-val">M<span id="sel-motor">1</span></div>
+        <div class="motor-sel-sub">▲▼ to change</div>
+        <div class="motor-sel-sub">◀▶ to rotate</div>
+      </div>
+    </div>
+
+    <div class="btns-grid" id="btns-grid"></div>
+  </div>
+
+  <!-- 反饋 -->
+  <div class="panel feedback-panel">
+    <div class="plabel">MOTOR FEEDBACK (10 Hz)</div>
+    <table class="fb-table">
+      <thead>
+        <tr>
+          <th>MOTOR</th>
+          <th>POS (rad)</th>
+          <th>VEL (rad/s)</th>
+          <th>TORQUE (N·m)</th>
+          <th>STATUS</th>
+        </tr>
+      </thead>
+      <tbody id="fb-tbody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="icon">⬡</div>
+  <div>NO CONTROLLER</div>
+  <div style="font-size:.6rem;font-family:'Share Tech Mono',monospace;margin-top:4px;">WAITING...</div>
+</div>
+
+<script>
+const BTN_NAMES  = ['A','B','X','Y','LB','RB','BACK','START','LS','RS','XBOX'];
+const BTN_COLORS = {
+  'A':'#39ff14','B':'#ff3d71','X':'#00e5ff','Y':'#ffd700',
+  'LB':'#aaa','RB':'#aaa','BACK':'#666','START':'#666',
+  'LS':'#aaa','RS':'#aaa','XBOX':'#00e5ff'
+};
+const BTN_HINTS = {
+  'LB':'LIFT EN/DIS','RB':'ARM MODE','X':'LIFT DIR'
+};
+
+// Build button grid
+const btnsGrid = document.getElementById('btns-grid');
+BTN_NAMES.forEach((name,i) => {
+  const d = document.createElement('div');
+  d.className = 'gp-btn';
+  const hint = BTN_HINTS[name] ? `<div class="gp-btn-name" style="color:#334455;font-size:.45rem;">${BTN_HINTS[name]}</div>` : '';
+  d.innerHTML = `<div class="gp-btn-circle" id="gbtn-${i}">${name}</div><div class="gp-btn-name">${name}</div>${hint}`;
+  btnsGrid.appendChild(d);
+});
+
+// Build motor grid
+const motorGrid = document.getElementById('motor-grid');
+for(let i=1;i<=5;i++){
+  const d = document.createElement('div');
+  d.className = 'motor-card';
+  d.id = `motor-card-${i}`;
+  d.innerHTML = `<div class="mlabel">M${i}</div><div class="mval" id="mval-${i}">0.000</div><div class="munit">rad</div>`;
+  motorGrid.appendChild(d);
+}
+
+// Build feedback table
+const fbTbody = document.getElementById('fb-tbody');
+for(let i=1;i<=6;i++){
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td style="color:var(--dim);letter-spacing:.08em;">M${i}${i===6?' (LIFT)':''}</td>
+    <td class="val" id="fb-pos-${i}">—</td>
+    <td class="val" id="fb-vel-${i}">—</td>
+    <td class="val" id="fb-torq-${i}">—</td>
+    <td id="fb-st-${i}">—</td>`;
+  fbTbody.appendChild(tr);
+}
+
+function setStick(id, x, y){
+  const el = document.getElementById(id);
+  const r = 38;
+  el.style.left = (50 + x*r) + '%';
+  el.style.top  = (50 + y*r) + '%';
+}
+
+function setDpad(id, active){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.classList.toggle('active', active);
+}
+
+function setBtn(i, active){
+  const el = document.getElementById(`gbtn-${i}`);
+  if(!el) return;
+  const color = BTN_COLORS[BTN_NAMES[i]] || '#39ff14';
+  if(active){
+    el.classList.add('active');
+    el.style.borderColor = color;
+    el.style.color = color;
+    el.style.boxShadow = `0 0 8px ${color}88`;
+    el.style.background = color+'1a';
+  } else {
+    el.classList.remove('active');
+    el.style.cssText = '';
+  }
+}
+
+function update(d){
+  // Controller status
+  const ctrlDot = document.getElementById('ctrl-dot');
+  const ctrlTxt = document.getElementById('ctrl-txt');
+  const overlay = document.getElementById('overlay');
+  if(d.connected){
+    ctrlDot.className='dot on';
+    ctrlTxt.textContent = d.name || 'CONNECTED';
+    overlay.classList.remove('show');
+  } else {
+    ctrlDot.className='dot err';
+    ctrlTxt.textContent = 'DISCONNECTED';
+    overlay.classList.add('show');
+    return;
+  }
+
+  // Axes
+  const ax = d.axes||[];
+  setStick('ls-dot', ax[0]||0, ax[1]||0);
+  setStick('rs-dot', ax[3]||0, ax[4]||0);
+  document.getElementById('ls-x').textContent = (ax[0]||0).toFixed(2);
+  document.getElementById('ls-y').textContent = (ax[1]||0).toFixed(2);
+  document.getElementById('rs-x').textContent = (ax[3]||0).toFixed(2);
+  document.getElementById('rs-y').textContent = (ax[4]||0).toFixed(2);
+
+  const lt = ((ax[2]||-1)+1)/2;
+  const rt = ((ax[5]||-1)+1)/2;
+  document.getElementById('lt-bar').style.width = (lt*100)+'%';
+  document.getElementById('rt-bar').style.width = (rt*100)+'%';
+  document.getElementById('lt-val').textContent = lt.toFixed(2);
+  document.getElementById('rt-val').textContent = rt.toFixed(2);
+
+  // D-pad
+  const hat = (d.hats&&d.hats[0])||[0,0];
+  setDpad('btn-dpad-u', hat[1]===1);
+  setDpad('btn-dpad-d', hat[1]===-1);
+  setDpad('btn-dpad-l', hat[0]===-1);
+  setDpad('btn-dpad-r', hat[0]===1);
+
+  // Buttons
+  (d.buttons||[]).forEach((v,i) => setBtn(i, !!v));
+
+  // Robot state
+  const r = d.robot;
+  if(!r) return;
+
+  // Serial
+  const sDot = document.getElementById('serial-dot');
+  const sTxt = document.getElementById('serial-txt');
+  if(r.serial){
+    sDot.className='dot on';
+    sTxt.textContent = r.serial_port||'SERIAL';
+  } else {
+    sDot.className='dot err';
+    sTxt.textContent = 'NO SERIAL';
+  }
+
+  // Arm mode badge
+  const badge = document.getElementById('arm-mode-badge');
+  const modeMap = {'Powerless':'powerless','Normal':'normal','Teaching':'teaching','Continuous Spin':''};
+  badge.className = 'mode-badge ' + (modeMap[r.arm_mode]||'');
+  badge.textContent = r.arm_mode||'—';
+
+  // Motor cards
+  for(let i=1;i<=5;i++){
+    const card = document.getElementById(`motor-card-${i}`);
+    const val  = document.getElementById(`mval-${i}`);
+    card.classList.toggle('selected', r.selected_motor===i);
+    val.textContent = (r.motor_positions[i-1]||0).toFixed(3);
+  }
+  document.getElementById('sel-motor').textContent = r.selected_motor||1;
+
+  // Lift
+  const liftStatus = document.getElementById('lift-status');
+  liftStatus.textContent  = r.lift_enabled ? 'ENABLED' : 'DISABLED';
+  liftStatus.className    = 'lval ' + (r.lift_enabled ? 'on' : 'off');
+  const liftDir = document.getElementById('lift-dir');
+  liftDir.textContent  = r.lift_dir||'—';
+  liftDir.className    = 'lval ' + (r.lift_dir==='UP'?'up':'down');
+
+  // Lift bar: -13~0 → 100~0%
+  const liftPct = ((r.lift_pos||0) / -13) * 100;
+  document.getElementById('lift-bar').style.width = Math.max(0,Math.min(100,liftPct))+'%';
+  document.getElementById('lift-pos-val').textContent = (r.lift_pos||0).toFixed(3);
+
+  // Feedback
+  const fb = r.feedback||{};
+  for(let i=1;i<=6;i++){
+    const pos    = (fb.pos   ||[])[i-1];
+    const vel    = (fb.vel   ||[])[i-1];
+    const torque = (fb.torque||[])[i-1];
+    const online = fb.online & (1<<(i-1));
+    if(pos    !== undefined) document.getElementById(`fb-pos-${i}`).textContent  = pos.toFixed(3);
+    if(vel    !== undefined) document.getElementById(`fb-vel-${i}`).textContent  = vel.toFixed(3);
+    if(torque !== undefined) document.getElementById(`fb-torq-${i}`).textContent = torque.toFixed(3);
+    const st = document.getElementById(`fb-st-${i}`);
+    st.textContent  = online ? 'ONLINE' : 'OFFLINE';
+    st.className    = online ? 'online' : 'offline';
+  }
+}
+
+function connect(){
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = e => { try{ update(JSON.parse(e.data)); }catch(_){} };
+  ws.onclose = () => {
+    document.getElementById('overlay').classList.add('show');
+    setTimeout(connect, 2000);
+  };
+}
+connect();
+</script>
+</body>
+</html>
