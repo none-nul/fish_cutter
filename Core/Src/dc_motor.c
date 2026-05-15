@@ -102,15 +102,28 @@ void DCMotor_Coast(DCMotor_t *motor)
 }
 
 /**
+ * @brief  急停 — 立即切断PWM并制动（无缓降速）
+ * @param  motor: 直流电机结构体指针
+ * @retval None
+ */
+void DCMotor_EmergencyStop(DCMotor_t *motor)
+{
+    HAL_TIM_PWM_Stop(motor->tim, motor->channel);
+    HAL_GPIO_WritePin(motor->ina_port, motor->ina_pin, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(motor->inb_port, motor->inb_pin, GPIO_PIN_RESET);
+    motor->last_speed = 0;
+}
+
+/**
  * @brief  设置直流电机速度（统一接口）
  * @param  motor: 直流电机结构体指针
- * @param  speed: 速度（-10~10，负数反转，0制动）
+ * @param  speed: 速度（-65~65，负数反转，0制动）
  * @retval None
  */
 void DCMotor_SetSpeed(DCMotor_t *motor, int8_t speed)
 {
-    if (speed > 10) speed = 10;
-    if (speed < -10) speed = -10;
+    if (speed > 65) speed = 65;
+    if (speed < -65) speed = -65;
 
     if (speed > 0) {
         DCMotor_Forward(motor, speed);

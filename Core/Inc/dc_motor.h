@@ -44,6 +44,7 @@ void DCMotor_Reverse(DCMotor_t *motor, uint8_t speed_percent);
 void DCMotor_Brake(DCMotor_t *motor);
 void DCMotor_Coast(DCMotor_t *motor);
 void DCMotor_SetSpeed(DCMotor_t *motor, int8_t speed);
+void DCMotor_EmergencyStop(DCMotor_t *motor);
 
 #ifdef __cplusplus
 }

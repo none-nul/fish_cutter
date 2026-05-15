@@ -39,14 +39,16 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 /* 57 切刀电机切割行程步数（可根据刀头行程调整） */
-#define KNIFE_CUT_STEPS      60000
+#define KNIFE_CUT_STEPS      80000
 
 /* 86 传送带电机速度 — 行走时 RPM */
 #define BELT_SPEED_RPM       60
 /* 57 切刀电机速度 — 切割时 RPM */
 #define KNIFE_SPEED_RPM      300
 /* 直流刀头电机切割转速（百分比 0~100） */
-#define DC_KNIFE_SPEED_PCT   10
+#define DC_KNIFE_SPEED_PCT   5
+/* DC2 传送带电机转速 */
+#define DC2_SPEED_PCT        5
 
 /* 超时定义（毫秒） */
 #define TIMEOUT_CUT_HEAD     30000
@@ -266,11 +268,18 @@ void Motor_Init(void)
  * ──────────────────────────────────────────────────────────────────────── */
 static void knife_cut_and_reset(void)
 {
-    /* DC1 先启动，再 57 下刀 */
-    DCMotor_SetSpeed(&dcMotor1, DC_KNIFE_SPEED_PCT);
+    int32_t half = KNIFE_CUT_STEPS / 2;
 
-    Stepper_MoveSteps(&stepper57, KNIFE_CUT_STEPS);
+    /* DC1 正转，57 下刀前半段 */
+    DCMotor_SetSpeed(&dcMotor1, DC_KNIFE_SPEED_PCT);
+    Stepper_MoveSteps(&stepper57, half);
+
+    /* DC1 反转，57 下刀后半段 */
+    DCMotor_SetSpeed(&dcMotor1, -DC_KNIFE_SPEED_PCT);
+    Stepper_MoveSteps(&stepper57, half);
+
     HAL_Delay(100);
+    /* 抬刀复位 */
     Stepper_MoveSteps(&stepper57, -KNIFE_CUT_STEPS);
 
     DCMotor_SetSpeed(&dcMotor1, 0);
@@ -283,7 +292,7 @@ static void knife_cut_and_reset(void)
 void Handle_CutHead(int32_t steps)
 {
     /* DC2 先启动，再 86 走刀口 */
-    DCMotor_SetSpeed(&dcMotor2, DC_KNIFE_SPEED_PCT);
+    DCMotor_SetSpeed(&dcMotor2, DC2_SPEED_PCT);
     Stepper_StartMove(&stepper86, steps);
     if (!Stepper_WaitDone(&stepper86, TIMEOUT_CUT_HEAD)) {
         DCMotor_SetSpeed(&dcMotor2, 0);
@@ -306,7 +315,7 @@ void Handle_CutHead(int32_t steps)
 void Handle_WashOnly(int32_t steps_to_cam)
 {
     /* DC2 先启动，再 86 走第一段（非阻塞，等待 STOP 中止） */
-    DCMotor_SetSpeed(&dcMotor2, DC_KNIFE_SPEED_PCT);
+    DCMotor_SetSpeed(&dcMotor2, DC2_SPEED_PCT);
     Stepper_StartMove(&stepper86, steps_to_cam);
     /* 不回复 ACK，等待 STOP 中止 */
 }
@@ -320,7 +329,7 @@ void Handle_FullProcess(int32_t cam_steps, int32_t knife_steps)
 {
     saved_knife_steps = knife_steps;
     /* DC2 先启动，再 86 走第一段（非阻塞） */
-    DCMotor_SetSpeed(&dcMotor2, DC_KNIFE_SPEED_PCT);
+    DCMotor_SetSpeed(&dcMotor2, DC2_SPEED_PCT);
     Stepper_StartMove(&stepper86, cam_steps);
     /* 不回复 ACK，等待 STOP 中止 */
 }
@@ -359,7 +368,7 @@ void Handle_Stop(void)
 void Handle_Eject(int32_t steps)
 {
     /* DC2 先启动，再 86 走送出距离 */
-    DCMotor_SetSpeed(&dcMotor2, DC_KNIFE_SPEED_PCT);
+    DCMotor_SetSpeed(&dcMotor2, DC2_SPEED_PCT);
     Stepper_StartMove(&stepper86, steps);
     if (!Stepper_WaitDone(&stepper86, TIMEOUT_EJECT)) {
         DCMotor_SetSpeed(&dcMotor2, 0);
@@ -378,7 +387,7 @@ void Handle_Eject(int32_t steps)
 void Handle_Continue(void)
 {
     /* DC2 先启动，再 86 走第二段到刀口 */
-    DCMotor_SetSpeed(&dcMotor2, DC_KNIFE_SPEED_PCT);
+    DCMotor_SetSpeed(&dcMotor2, DC2_SPEED_PCT);
     Stepper_StartMove(&stepper86, saved_knife_steps);
     if (!Stepper_WaitDone(&stepper86, TIMEOUT_CONTINUE)) {
         DCMotor_SetSpeed(&dcMotor2, 0);
@@ -442,8 +451,8 @@ void Emergency_Stop(void)
 {
     Stepper_Stop(&stepper57);
     Stepper_Stop(&stepper86);
-    DCMotor_Brake(&dcMotor1);
-    DCMotor_Brake(&dcMotor2);
+    DCMotor_EmergencyStop(&dcMotor1);
+    DCMotor_EmergencyStop(&dcMotor2);
 
     motor_busy = false;
     system_state = STATE_ESTOP;
@@ -483,11 +492,9 @@ void Handle_TestStep57(int32_t steps, uint16_t rpm)
  * ──────────────────────────────────────────────────────────────────────── */
 void Handle_TestStep86(int32_t steps, uint16_t rpm)
 {
-    DCMotor_SetSpeed(&dcMotor2, DC_KNIFE_SPEED_PCT);
     Stepper_SetSpeed(&stepper86, rpm ? rpm : 60);
     Stepper_StartMove(&stepper86, steps);
     Stepper_WaitDone(&stepper86, 120000);
-    DCMotor_SetSpeed(&dcMotor2, 0);
     Protocol_SendAckDone();
 }
 
